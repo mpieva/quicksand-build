@@ -1,50 +1,55 @@
 #! /usr/bin/env python3
 
 from Bio import SeqIO
-import Bio
+from Bio.Seq import UndefinedSequenceError
 from pathlib import Path
-from collections import defaultdict
 import gzip
 import sys
 
-# include can be Taxa (e.g. 'Mammalia') based on the taxonomy string
-# include can be Accession IDs
 
-include = (
-    set([x.strip() for x in sys.argv[1].split(",")])
-    if sys.argv[1] != "root"
-    else "root"
-)
+def parse_terms(arg):
+    # comma-separated list of taxa or accession IDs, whitespace around the commas is ignored
+    return {x.strip() for x in arg.split(",") if x.strip()}
 
-# exclude can be Taxa (e.g. 'Mammalia') based on the taxonomy string
-# exclude can be Accession IDs
 
-exclude_string = sys.argv[2]
+def matches(terms, record):
+    """
+    True if any of the terms matches the record. A term matches if it is
+    - a taxon in the lineage (e.g. 'Mammalia', 'Homo')
+    - the organism itself (e.g. 'Homo sapiens')
+    - a species of which the organism is a subspecies/variety/strain
+      (e.g. 'Homo sapiens' matches "Homo sapiens subsp. 'Denisova'")
+    - the accession ID, with or without version (e.g. 'NC_023100' or 'NC_023100.1')
+    """
+    organism = record.annotations["organism"]
+    names = set(record.annotations["taxonomy"])
+    names.add(organism)
+    accession = record.annotations["accessions"][0]
+    for term in terms:
+        if term in names:
+            return True
+        if organism.startswith(term + " "):
+            return True
+        if term.split(".")[0] == accession:
+            return True
+    return False
 
-exclude = (
-    set([x for x in exclude_string.split(",")]) if exclude_string != "None" else set([])
-)
+
+# 'root' includes everything
+include = "root" if sys.argv[1].strip() == "root" else parse_terms(sys.argv[1])
+# 'None' excludes nothing
+exclude = set() if sys.argv[2].strip() == "None" else parse_terms(sys.argv[2])
 
 krakenuniq_map = open("krakenuniq.map", "w")
 
 for arg in sys.argv[3:]:
     with gzip.open(arg, "rt") as gb:
         for seq_gb in SeqIO.parse(gb, "genbank"):
-            tax = set(seq_gb.annotations["taxonomy"])
-            accession = seq_gb.annotations["accessions"][0]
-
-            # check the include parameter for taxonomy, skip if _not_ included
-            if include != "root" and len(include.intersection(tax)) == 0:
-                #Now check the accession
-                #the accession could be entered with a version, but we strip the version 
-                # e.g. ["Mammalia", "NC_023100.1", "Gorilla", "Pan"] --> yes, if accession is "NC_023100"
-                if not any(x.split('.')[0] == accession for x in include):
-                    continue
-            # check exclude and skip entry if excluded
-            if len(exclude.intersection(tax)) > 0:
+            # skip if _not_ included
+            if include != "root" and not matches(include, seq_gb):
                 continue
-            # passes the taxonomy-exclude, but check for accession-exclude
-            if any(x.split('.')[0] == accession for x in exclude):
+            # skip if excluded
+            if matches(exclude, seq_gb):
                 continue
             organism = seq_gb.annotations["organism"].replace(" ", "_").replace("/", "_")
             if any(
@@ -68,7 +73,7 @@ for arg in sys.argv[3:]:
                     file=krakenuniq_map
                 )
 
-            except Bio.Seq.UndefinedSequenceError:
+            except UndefinedSequenceError:
                 # sometimes fresh releases contain sequences without the actual letters.
                 Path(filename).unlink()  # delete the empty file
                 print(f"No sequence contained in {acc}", file=sys.stderr)

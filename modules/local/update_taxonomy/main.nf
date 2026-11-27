@@ -1,5 +1,5 @@
 process UPDATE_TAXONOMY{
-    container (workflow.containerEngine ? "pypy:3" : null)
+    container (workflow.containerEngine ? "pypy:3.12-trixie" : null)
     tag "Update Taxonomy"
 
     input:

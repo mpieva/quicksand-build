@@ -1,5 +1,5 @@
 process PARSE_TAXONOMY{
-    container (workflow.containerEngine ? "pypy:3" : null)
+    container (workflow.containerEngine ? "pypy:3.12-trixie" : null)
     label 'local'
     label "process_low"
 

@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres (a bit) to [Semantic Versioning](http://semver.org/).
 
+## v3.3
+### Bugs
+- Fix fetching resources from NCBI using curl instead of rsync
+- include and exclude flags didnt trim whitespaces and the organisms was not checked (only genus level and above)
+
+### Changes
+- Update pypy-container version to fetch specific container instead of latest
+- Use biopython version 1.84
+
 ## v3.2
 
 ### Changes

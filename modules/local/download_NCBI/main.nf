@@ -6,7 +6,15 @@ process DOWNLOAD_NCBI{
         path('*.gz'), emit: gbff
 
     script:
+        // NCBI no longer serves rsync; use HTTPS instead
+        def base = "https://ftp.ncbi.nlm.nih.gov/refseq/release/mitochondrion"
         """
-        rsync -av rsync://ftp.ncbi.nlm.nih.gov/refseq/release/mitochondrion/*.genomic.gbff.gz .
+        curl -fsSL ${base}/ \\
+            | grep -o 'href="[^"]*\\.genomic\\.gbff\\.gz"' \\
+            | sed -e 's/^href="//' -e 's/"\$//' \\
+            | sort -u \\
+            | while read -r f; do
+                curl -fSL --retry 3 -o "\$f" "${base}/\$f"
+              done
         """
 }
