@@ -109,14 +109,21 @@ ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT
 ACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT
 ```
 
-The map-file is a tab-separated table with three columns and no header. It links the unique identifiers in the fasta file (1st column) to a (sub)species (2nd column) by its NCBI Taxonomy TaxID (see https://www.ncbi.nlm.nih.gov/taxonomy to find the organism to your custom genomes). The 3rd column is a custom name, but in quicksand-build we reuse the identifiers again.  
+The map-file is a table with three columns and no header, separated by tabs or spaces. It links the unique identifiers in the fasta file (1st column) to a (sub)species (2nd column) by its NCBI Taxonomy TaxID (see https://www.ncbi.nlm.nih.gov/taxonomy to find the organism to your custom genomes). The 3rd column is a custom name, but in quicksand-build we reuse the identifiers again, so it is optional.
 
 ```
 genomes.map
 
-MyCustomGenome_1    9606 MyCustomGenome_1
-MyCustomGenome_2    9606 MyCustomGenome_2
+MyCustomGenome_1	9606	MyCustomGenome_1
+MyCustomGenome_2	9606	MyCustomGenome_2
 ```
+
+The pipeline stops with an error if
+- a line of the map-file has fewer than two columns, or the TaxID is not a number
+- an identifier appears more than once in the map-file or in the fasta file
+- a TaxID is not part of the NCBI taxonomy used for the run (e.g. outdated or mistyped)
+
+**Custom genomes take priority over RefSeq genomes:** if the identifier of a custom genome is identical to the accession ID of a RefSeq genome (including the version, e.g. `NC_012920.1`), only the custom genome is added to the database.
 
 **What happens in quicksand-build?**
 

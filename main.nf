@@ -128,11 +128,20 @@ UPDATE_TAXONOMY( ch_nodes, ch_extra_genomes.maps )
 ch_updated_nodes = UPDATE_TAXONOMY.out.taxonomy
 ch_updated_filemap = UPDATE_TAXONOMY.out.filemap
 
-// mix the added map-file to the extracted one and remove duplicated accession IDs
+// mix the added map-file to the extracted one
+// if a custom genome has the same ID as an extracted RefSeq genome, the custom genome wins
 
-ch_krakenuniq_map = ch_krakenuniq_map.mix(
-    ch_updated_filemap.splitCsv(sep:'\t', header:['id','TaxID','ident']).map{[it.id, it]}
-).unique{it[0]}
+ch_custom_map = ch_updated_filemap.splitCsv(sep:'\t', header:['id','TaxID','ident']).map{[it.id, it]}
+
+// one item: [ [list of custom IDs] ], empty list if no --genomes
+ch_custom_ids = ch_custom_map.map{ it[0] }.collect().ifEmpty([]).map{ [it as Set] }
+
+ch_krakenuniq_map = ch_krakenuniq_map
+    .unique{ it[0] }
+    .combine(ch_custom_ids)
+    .filter{ id, data, custom_ids -> !(id in custom_ids) }
+    .map{ id, data, custom_ids -> [id, data] }
+    .mix(ch_custom_map)
 
 
 // create ONE maps file to extract the taxonomy
@@ -153,6 +162,14 @@ ch_taxonomy_json.map{ json ->
 // Now add the taxID to the genomes that are not yet with taxID
 ch_genomes_fasta = ch_extra_genomes.fasta.splitFasta(record: [id: true, seqString: true]).map{[it.id, it]}
 
+// duplicated IDs would be silently concatenated into one fasta file below, so fail instead
+ch_genomes_fasta.map{ it[0] }.collect().subscribe{ ids ->
+    def duplicates = ids.countBy{ it }.findAll{ id, n -> n > 1 }.keySet()
+    if (duplicates) {
+        error "The --genomes fasta file contains duplicated IDs (each genome needs a unique ID): ${duplicates.join(', ')}"
+    }
+}
+
 ch_genomes_fasta_files = ch_genomes_fasta.collectFile(
         newLine:true
     ){ it -> ["${it[0]}.fasta", ">${it[0]}\n${it[1].seqString}"] }
@@ -163,8 +180,13 @@ ch_genomes_fasta_files = ch_genomes_fasta_files.combine(ch_krakenuniq_map, by:0)
     [it[0], it[2].TaxID, it[1], ['extracted':false]] // [id, taxid, fasta, marker]
 }
 
-//combine with the extracted fasta
-ch_extracted_fasta = ch_extracted_fasta.mix(ch_genomes_fasta_files).unique{it[0]}
+//combine with the extracted fasta, custom genomes win over extracted genomes with the same ID
+ch_extracted_fasta = ch_extracted_fasta
+    .unique{ it[0] }
+    .combine(ch_custom_ids)
+    .filter{ id, taxid, fasta, marker, custom_ids -> !(id in custom_ids) }
+    .map{ id, taxid, fasta, marker, custom_ids -> [id, taxid, fasta, marker] }
+    .mix(ch_genomes_fasta_files)
 
 // and get the taxonomy from the json
 // check if the taxonomy exists! 

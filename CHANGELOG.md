@@ -6,9 +6,10 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres (a bit) to [Semantic Versioning](http://semver.org/).
 
 ## v3.3
-### Bugs
+### Bugfixes
 - Fix fetching resources from NCBI using curl instead of rsync
 - include and exclude flags didnt trim whitespaces and the organisms was not checked (only genus level and above)
+- Fix a few bugs in the handling of custom genomes and and custom taxonomy 
 
 ### Changes
 - Update pypy-container version to fetch specific container instead of latest
